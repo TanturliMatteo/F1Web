@@ -18,6 +18,10 @@ const ALLOWED_PATH = /^\/\d{4}\/(races|driverstandings|results)$/;
 const ALLOWED_PARAMS = ["limit", "offset"];
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
+// Node's fetch sends "User-Agent: node", which Jolpica's firewall rejects
+// with 403: send our own instead
+const USER_AGENT = "f1-proxy/1.0";
+
 // Fresh for 5 minutes on the CDN; for a day after that a stale copy is
 // served instantly while the CDN revalidates it in the background.
 // Browsers do not cache (max-age=0): they always ask the CDN.
@@ -48,7 +52,7 @@ async function fetchWithRetry(url: URL) {
   const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, {
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", "user-agent": USER_AGENT },
       signal,
     });
     if (res.status !== 429 || attempt >= RATE_LIMIT_RETRIES) return res;
