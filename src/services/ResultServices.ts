@@ -71,17 +71,16 @@ const fetchResultsPage = (offset: number, signal?: AbortSignal) =>
 
 export async function fetchResults(signal?: AbortSignal): Promise<Results[]> {
   // The API paginates by result rows: read the first page to learn the total,
-  // then fetch the remaining ones in parallel
+  // then the remaining ones one at a time. Fetching them in parallel fired a
+  // burst that tripped Jolpica's rate limit (429) whenever the CDN cache was
+  // cold; pages are usually served by the CDN, so going one by one costs little
   const first = await fetchResultsPage(0, signal);
   const total = toNumber(first.MRData?.total);
 
-  const offsets: number[] = [];
+  const rest: ErgastResponse[] = [];
   for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) {
-    offsets.push(offset);
+    rest.push(await fetchResultsPage(offset, signal));
   }
-  const rest = await Promise.all(
-    offsets.map((offset) => fetchResultsPage(offset, signal)),
-  );
 
   // A race can straddle two pages: it then appears in both with part of its
   // Results each, and flattening simply joins the two halves

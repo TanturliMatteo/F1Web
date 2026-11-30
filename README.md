@@ -48,7 +48,7 @@ No API key is needed.
 
 The browser never calls Jolpica directly. It requests `/api/f1?path=/2026/results&limit=100&offset=0` from the site itself:
 
-* **In production** `api/f1.ts` (a Vercel Function) forwards the request to Jolpica and caches the answer on Vercel's CDN (fresh for 5 minutes, then served stale for up to a day while it refreshes in the background). Only the `races`, `driverstandings` and `results` resources are allowed.
+* **In production** `api/f1.ts` (a Vercel Function) forwards the request to Jolpica and caches the answer on Vercel's CDN (fresh for 5 minutes, then served stale for up to a day while it refreshes in the background). Only the `races`, `driverstandings` and `results` resources are allowed. If Jolpica rate-limits a request (429) the function retries it up to twice after a short wait, and reports a 429 (not a 502) if it still fails.
 * **In development** the Vite dev server proxies `/api/f1` to Jolpica with the same contract (see `vite.config.ts`).
 
 `src/services/` turns the raw API answers into typed objects (numbers as numbers, missing values as `undefined`); `src/hooks/` holds the queries and the statistics.

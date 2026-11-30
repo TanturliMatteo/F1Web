@@ -25,6 +25,38 @@ const CACHE_OK =
   "public, max-age=0, s-maxage=300, stale-while-revalidate=86400";
 const CACHE_ERROR = "no-store";
 
+// Jolpica allows only a few requests per second: when several cache entries
+// expire together the burst can get 429. Wait and retry a couple of times
+// (honouring Retry-After, capped) before giving up
+const RATE_LIMIT_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 500;
+const RETRY_MAX_DELAY_MS = 2_000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function retryDelay(res: Response, attempt: number) {
+  const seconds = Number(res.headers.get("retry-after"));
+  const ms =
+    Number.isFinite(seconds) && seconds > 0
+      ? seconds * 1000
+      : RETRY_BASE_DELAY_MS * 2 ** attempt;
+  return Math.min(ms, RETRY_MAX_DELAY_MS);
+}
+
+async function fetchWithRetry(url: URL) {
+  // One deadline for all attempts, so retries never stretch the request
+  const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal,
+    });
+    if (res.status !== 429 || attempt >= RATE_LIMIT_RETRIES) return res;
+    await res.body?.cancel();
+    await wait(retryDelay(res, attempt));
+  }
+}
+
 const error = (status: number, message: string) =>
   Response.json(
     { error: message },
@@ -46,11 +78,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const res = await fetch(upstream, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
+    const res = await fetchWithRetry(upstream);
 
+    // Still rate limited after the retries: say so (429) instead of passing
+    // it off as a broken upstream (502)
+    if (res.status === 429) return error(429, "Upstream rate limit");
     if (!res.ok) return error(502, `Upstream responded ${res.status}`);
 
     // A 200 that is not JSON (maintenance page, captive portal) must not be
