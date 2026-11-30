@@ -54,6 +54,8 @@ const HeadToHead = ({ id, driver, teammate, rows }: HeadToHeadProps) => {
                 {t(`pilot.teammate.rows.${row.key}`)}
               </span>
               <div className="h2h-bar" aria-hidden="true">
+                {/* Starts even and slides to the real split (CSS transition)
+                    the first time the card scrolls into view */}
                 <span
                   className="h2h-bar-mine"
                   style={{ width: inView ? `${share}%` : "50%" }}

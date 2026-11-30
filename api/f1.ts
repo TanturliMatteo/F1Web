@@ -18,8 +18,8 @@ const ALLOWED_PATH = /^\/\d{4}\/(races|driverstandings|results)$/;
 const ALLOWED_PARAMS = ["limit", "offset"];
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
-// Node's fetch sends "User-Agent: node", which Jolpica's firewall rejects
-// with 403: send our own instead
+// Node's fetch sends "User-Agent: node", which Jolpica's Cloudflare firewall
+// can reject with 403 (every request then failed as a 502): send our own
 const USER_AGENT = "f1-proxy/1.0";
 
 // Fresh for 5 minutes on the CDN; for a day after that a stale copy is
@@ -87,6 +87,8 @@ export async function GET(request: Request) {
     // Still rate limited after the retries: say so (429) instead of passing
     // it off as a broken upstream (502)
     if (res.status === 429) return error(429, "Upstream rate limit");
+    // Any other upstream failure is our gateway failing (502); the body
+    // names the real status, so /api/f1 can be opened to diagnose it
     if (!res.ok) return error(502, `Upstream responded ${res.status}`);
 
     // A 200 that is not JSON (maintenance page, captive portal) must not be
@@ -103,6 +105,7 @@ export async function GET(request: Request) {
       },
     });
   } catch {
+    // No answer at all: timeout or connection failure
     return error(504, "Upstream unavailable");
   }
 }

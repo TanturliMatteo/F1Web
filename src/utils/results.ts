@@ -9,7 +9,8 @@ const NOT_CLASSIFIED_LABELS: Record<string, string> = {
   F: "DNQ",
 };
 
-// A numeric positionText means the driver was classified, lapped or not
+// A numeric positionText means the driver was classified (lapped cars too);
+// a letter means retired, disqualified, did not start...
 export const isClassified = (positionText: string) =>
   /^\d+$/.test(positionText);
 

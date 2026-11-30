@@ -50,7 +50,7 @@ export interface Results {
   // Classification order: also set for retirements
   position: number;
   // Numeric when classified, otherwise R (retired), W (did not start),
-  // D (disqualified) or N (not classified)
+  // D (disqualified), N (not classified), E (excluded) or F (did not qualify)
   positionText: string;
   points: number;
   // 0 = started from the pit lane
@@ -83,7 +83,7 @@ export async function fetchResults(signal?: AbortSignal): Promise<Results[]> {
   }
 
   // A race can straddle two pages: it then appears in both with part of its
-  // Results each, and flattening simply joins the two halves
+  // Results each, and flattening simply joins the two halves.
   // Missing pieces in the response become empty values, never a crash;
   // rows without a round or a driver cannot be placed, so they are skipped
   return [first, ...rest]

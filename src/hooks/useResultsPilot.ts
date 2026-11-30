@@ -63,6 +63,8 @@ const average = (values: number[]) =>
 const percent = (part: number, total: number) =>
   total ? Math.round((part / total) * 100) : 0;
 
+// Every statistic of the driver page, derived from the season's result rows
+// (one cached request shared by all pages). null if the driver has no result.
 function buildPilotStats(all: Results[], code: string, seasonRaces: number) {
   const isMe = (r: Results) => r.code.toLowerCase() === code.toLowerCase();
   const mine = all
@@ -138,6 +140,8 @@ function buildPilotStats(all: Results[], code: string, seasonRaces: number) {
     headToHead,
     wins: races.filter((r) => r.classified && r.position === 1).length,
     podiums: races.filter(isPodium).length,
+    // Starts from P1: the results carry no qualifying data, so a pole
+    // sitter demoted by a grid penalty is not counted
     poles: races.filter((r) => r.grid === 1).length,
     fastestLaps: mine.filter((r) => r.fastestLapRank === 1).length,
     bestFinish: classifiedRaces.length
@@ -158,6 +162,7 @@ function buildPilotStats(all: Results[], code: string, seasonRaces: number) {
     pointsToMax: percent(total, maxPoints),
     maxPoints,
     pointsLost: maxPoints - total,
+    // Still up for grabs in the Grands Prix not run yet (sprints excluded)
     remainingPoints: Math.max(0, seasonRaces - roundsRun) * MAX_POINTS_PER_RACE,
   };
 }
